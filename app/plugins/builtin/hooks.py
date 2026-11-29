@@ -90,12 +90,17 @@ LOTTERY_DATETIME_RE = re.compile(
     re.I,
 )
 
+# CK 候选串可能被句尾标点污染（例如 "ck.wenjian.de。"），所以先取完整的
+# 非空白串，去掉尾部标点后再判定；否则域名带上标点就能绕过域名弱码检测。
 CK_CANDIDATE_RE = _regex.compile(
-    r"(?<![A-Za-z0-9])CK([^\s]{12})"
-    r"(?=$|\s|[，。！？？；：、】]|[,.;:)\]}>`~*](?![A-Za-z0-9_-]))",
+    r"(?<![A-Za-z0-9])CK([^\s]{4,})",
     _regex.I,
 )
-CK_DOMAIN_RE = _regex.compile(r"(?i)^\.[a-z0-9-]+\.[a-z]{2,}$")
+CK_TRAILING_PUNCT_RE = _regex.compile(r"[\s，。！？？；：、）】…·,.;:!?)\]}<>`~*]+$")
+CK_DOMAIN_RE = _regex.compile(
+    r"(?i)^\.?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$"
+)
+CK_URL_PATH_RE = _regex.compile(r"[/?#]")
 CK_INVALID_SUFFIX_RE = _regex.compile(
     r"(?:已封禁|封禁|已使用|已过期|失效|已兑换|已领取|已注册)"
 )
@@ -757,14 +762,16 @@ def match_plugin_event(payload):
     for candidate in (original, normalized, compact):
         for match in CK_CANDIDATE_RE.finditer(candidate):
             prefix = candidate[max(0, match.start() - 8):match.start()]
+            suffix = CK_TRAILING_PUNCT_RE.sub("", match.group(1))
             ck_candidates.append((
-                match.group(1),
+                suffix,
                 "://" in prefix,
             ))
     if ck_candidates and all(
         (
             sum(ch.isascii() and ch.isalnum() for ch in suffix) < 4
             or bool(CK_DOMAIN_RE.fullmatch(suffix))
+            or bool(CK_URL_PATH_RE.search(suffix))
             or bool(CK_INVALID_SUFFIX_RE.search(suffix))
             or in_url
         )

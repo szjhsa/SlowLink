@@ -34,6 +34,9 @@ _code_guard = _require_plugin_module("code_guard")
 extract_first_invite_path_code = _invite_path_codes.extract_first_invite_path_code
 extract_invite_path_codes = _invite_path_codes.extract_invite_path_codes
 HYPHEN_REGISTER_RENEW_PATTERN = _register_code_patterns.HYPHEN_REGISTER_RENEW_PATTERN
+SPACED_REGISTER_RENEW_LINE_PATTERN = (
+    _register_code_patterns.SPACED_REGISTER_RENEW_LINE_PATTERN
+)
 extract_first_telegram_start_register_renew_code = (
     _telegram_start_links.extract_first_telegram_start_register_renew_code
 )
@@ -264,6 +267,9 @@ def _strong_codes_enabled() -> bool:
 
 REGISTER_RENEW_RE = re.compile(SAFE_REGISTER_RENEW_PATTERN, re.I | re.M)
 HYPHEN_REGISTER_RENEW_RE = re.compile(HYPHEN_REGISTER_RENEW_PATTERN, re.I | re.M)
+SPACED_REGISTER_RENEW_LINE_RE = re.compile(
+    SPACED_REGISTER_RENEW_LINE_PATTERN, re.I | re.M
+)
 WHITELIST_RE = _regex.compile(SAFE_WHITELIST_PATTERN, _regex.A | _regex.I | _regex.M)
 GUESS_WHITELIST_RE = _regex.compile(SAFE_GUESS_WHITELIST_PATTERN, _regex.A | _regex.I | _regex.M)
 MARKDOWN_REGISTER_RENEW_RE = re.compile(
@@ -407,6 +413,14 @@ def _masked_register_parts(value: str) -> tuple[str, str]:
 def _extract_markdown_register_renew_code(text: str) -> str:
     """Extract strong codes and remove literal asterisks used to obscure suffixes."""
     raw = text or ""
+    # A code whose project name contains spaces must be read from the whole
+    # line first; every other scanner below stops at the first space.
+    for candidate in [raw, *raw.splitlines()]:
+        match = SPACED_REGISTER_RENEW_LINE_RE.search(candidate)
+        if match:
+            code = _clean_code_value(match.group(1) or "")
+            if code and REGISTER_RENEW_RE.search(code):
+                return code
     for candidate in [raw, *raw.splitlines()]:
         for match in MASKED_REGISTER_RENEW_SCAN_RE.finditer(candidate):
             value = match.group(1) or ""

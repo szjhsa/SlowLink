@@ -14,7 +14,8 @@ EXPECTED_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8-sig").strip()
 LEGACY_PURE_CODE_RULE = r"^(?!.*码使用)[^-]+-\d+-(?:Register|Renew)_.+$"
 SAFE_PURE_CODE_RULE = (
     r"^(?!.*码使用)(?:[ \t]*\d{1,4}[.、)]\s*)?"
-    r"(?:[^\s-]+-)+\d+(?:-[^\s-]+)*-"
+    r"(?:[^\s-]+(?:[ \t]+[^\s-]+)*-)+"
+    r"\d+(?:-[^\s-]+)*-"
     r"(?:Register|Renew)_[^\s`]+$"
 )
 
@@ -244,6 +245,14 @@ class VariableRegisterTagsV13872Tests(unittest.TestCase):
         self.assertIsNotNone(compiled.search("6. ChaPanda-30-Register_RJ68Ar5IBQ"))
         self.assertIsNotNone(compiled.search("12. ChaPanda-30-Register_dugrfDASDM"))
         self.assertIsNotNone(compiled.search("ChaPanda-30-Register_kLa**guKMq"))
+        self.assertIsNotNone(
+            compiled.search("光影Ultra hd movie server-30-Register_2dtLTJxvYL")
+        )
+        self.assertIsNone(
+            compiled.search(
+                "🎁 奖品内容：光影Ultra hd movie server-30-Register_2dtLTJxvYL 注册码使用一次"
+            )
+        )
         self.assertIsNone(compiled.search("注册码使用 WENJIAN-30-AUDIO-Register_sHLLQcf4vd"))
 
         adversarial = ("ABCD-" * 1700)[:8192]
