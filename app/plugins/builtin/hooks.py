@@ -97,6 +97,9 @@ CK_CANDIDATE_RE = _regex.compile(
     _regex.I,
 )
 CK_TRAILING_PUNCT_RE = _regex.compile(r"[\s，。！？？；：、）】…·,.;:!?)\]}<>`~*]+$")
+# 与 CK 规则一致：CK 之后固定 12 位。弱码判定只看这 12 位，
+# 否则压缩掉空白后，正文里的数字字母（如 “115ck”）会被并进候选串，误判成强码。
+CK_CODE_WINDOW = 12
 CK_DOMAIN_RE = _regex.compile(
     r"(?i)^\.?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$"
 )
@@ -762,7 +765,9 @@ def match_plugin_event(payload):
     for candidate in (original, normalized, compact):
         for match in CK_CANDIDATE_RE.finditer(candidate):
             prefix = candidate[max(0, match.start() - 8):match.start()]
-            suffix = CK_TRAILING_PUNCT_RE.sub("", match.group(1))
+            suffix = CK_TRAILING_PUNCT_RE.sub(
+                "", match.group(1)[:CK_CODE_WINDOW]
+            )
             ck_candidates.append((
                 suffix,
                 "://" in prefix,
@@ -770,6 +775,7 @@ def match_plugin_event(payload):
     if ck_candidates and all(
         (
             sum(ch.isascii() and ch.isalnum() for ch in suffix) < 4
+            or not suffix.isascii()
             or bool(CK_DOMAIN_RE.fullmatch(suffix))
             or bool(CK_URL_PATH_RE.search(suffix))
             or bool(CK_INVALID_SUFFIX_RE.search(suffix))
